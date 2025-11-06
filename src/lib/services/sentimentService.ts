@@ -546,17 +546,29 @@ export class EnhancedSentimentService {
       () => this.getOpenAISentiment(text, symbol),
     ];
 
-    for (const provider of providers) {
+    for (let i = 0; i < providers.length; i++) {
+      const providerName = i === 0 ? "Google Gemini" : "OpenAI GPT-4";
       try {
-        const result = await provider();
-        if (result !== null) return result;
-      } catch {
-        console.warn("⚠️ AI provider failed, trying next...");
+        console.log(`🤖 Trying ${providerName} for sentiment analysis...`);
+        const result = await providers[i]();
+        if (result !== null) {
+          console.log(`✅ ${providerName} analysis successful!`);
+          return result;
+        }
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : "Unknown error";
+        console.warn(`⚠️ ${providerName} failed, trying next...`, errorMessage);
       }
     }
 
     // Fallback to enhanced lexicon-based analysis
-    return this.getEnhancedLexiconSentiment(text, symbol);
+    console.log(
+      "🔤 All AI providers failed, using enhanced lexicon analysis..."
+    );
+    const fallbackResult = this.getEnhancedLexiconSentiment(text, symbol);
+    console.log("✅ Enhanced lexicon analysis completed successfully!");
+    return fallbackResult;
   }
 
   /**

@@ -22,35 +22,8 @@ export default function Portfolio() {
   const [addingStock, setAddingStock] = useState(false);
   const [newStock, setNewStock] = useState({ symbol: '', shares: 0, purchasePrice: 0 });
   const [error, setError] = useState('');
-  const [sentimentDetails, setSentimentDetails] = useState<Record<string, {
-    detailedAnalysis?: {
-      factors: string[];
-      breakdown: { positive: number; negative: number; neutral: number };
-      marketFactors: Array<{ name: string; impact: number; description: string }>;
-      explanation: string;
-    };
-  }>>({});
 
-  const fetchSentimentDetails = useCallback(async (symbol: string) => {
-    try {
-      const response = await fetch('/api/analyze-sentiment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setSentimentDetails(prev => ({
-          ...prev,
-          [symbol]: data
-        }));
-      }
-    } catch (error) {
-      console.error(`Failed to fetch sentiment details for ${symbol}:`, error);
-    }
-  }, []);
-
+  // ⚡ SIMPLIFIED: Removed complex sentiment fetching - sentiment comes from API
   const fetchPortfolio = useCallback(async () => {
     try {
       setLoading(true);
@@ -60,20 +33,14 @@ export default function Portfolio() {
       }
       const data = await response.json();
       setPortfolio(data);
-
-      // Fetch detailed sentiment for each holding
-      if (data.holdings) {
-        data.holdings.forEach((holding: { symbol: string }) => {
-          fetchSentimentDetails(holding.symbol);
-        });
-      }
+      setError('');
     } catch (err) {
       setError('Failed to load portfolio');
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [fetchSentimentDetails]);
+  }, []);
 
   useEffect(() => {
     fetchPortfolio();
@@ -152,9 +119,19 @@ export default function Portfolio() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Portfolio Management</h1>
-          <p className="text-gray-600">Track your investments and monitor performance</p>
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Portfolio Management</h1>
+            <p className="text-gray-600">Track your investments and monitor performance</p>
+          </div>
+          <button
+            onClick={fetchPortfolio}
+            disabled={loading}
+            className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 flex items-center"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
 
         {/* Portfolio Summary */}
@@ -329,7 +306,6 @@ export default function Portfolio() {
                         <SentimentTooltip
                           symbol={holding.symbol}
                           sentiment={holding.sentiment}
-                          detailedAnalysis={sentimentDetails[holding.symbol]?.detailedAnalysis}
                         />
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

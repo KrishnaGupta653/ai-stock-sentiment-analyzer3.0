@@ -455,6 +455,7 @@ export class StockDataService {
 
   /**
    * Batch fetch multiple stocks (optimized for portfolio use)
+   * Uses aggressive parallel fetching with cache
    */
   static async getMultipleStockData(
     symbols: string[]
@@ -463,10 +464,32 @@ export class StockDataService {
 
     const results = new Map<string, StockDataResponse>();
 
-    // Process in batches to avoid rate limits
+    // ⚡ OPTIMIZATION: Check cache first for all symbols
+    const uncachedSymbols: string[] = [];
+
+    for (const symbol of symbols) {
+      const cacheKey = `${this.config.cacheConfig.keyPrefix}${symbol}`;
+      const cached = this.getCachedData(cacheKey);
+
+      if (cached) {
+        console.log(`⚡ Using cached data for ${symbol}`);
+        results.set(symbol, cached);
+      } else {
+        uncachedSymbols.push(symbol);
+      }
+    }
+
+    if (uncachedSymbols.length === 0) {
+      console.log(`✅ All ${symbols.length} stocks loaded from cache!`);
+      return results;
+    }
+
+    console.log(`📈 Fetching ${uncachedSymbols.length} uncached stocks...`);
+
+    // Process remaining uncached stocks in parallel batches
     const batchSize = 5;
-    for (let i = 0; i < symbols.length; i += batchSize) {
-      const batch = symbols.slice(i, i + batchSize);
+    for (let i = 0; i < uncachedSymbols.length; i += batchSize) {
+      const batch = uncachedSymbols.slice(i, i + batchSize);
 
       const promises = batch.map(async (symbol) => {
         try {
@@ -484,12 +507,16 @@ export class StockDataService {
       });
 
       // Small delay between batches to respect rate limits
-      if (i + batchSize < symbols.length) {
+      if (i + batchSize < uncachedSymbols.length) {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
 
-    console.log(`✅ Fetched data for ${results.size} stocks`);
+    console.log(
+      `✅ Fetched data for ${results.size} stocks (${
+        symbols.length - uncachedSymbols.length
+      } from cache, ${uncachedSymbols.length} fresh)`
+    );
     return results;
   }
 
